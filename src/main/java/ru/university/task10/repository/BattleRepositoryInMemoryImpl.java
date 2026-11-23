@@ -30,6 +30,9 @@ public class BattleRepositoryInMemoryImpl implements BattleRepository {
         units.add(u);
     }
 
+    public void updateUnit(Unit u) {
+    }
+
     public void addWall(Wall w) {
         walls.add(w);
     }

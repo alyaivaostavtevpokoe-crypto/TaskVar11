@@ -22,6 +22,14 @@ public class PlayerRepositoryDatabaseImpl implements PlayerRepository {
                     "id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY, " +
                     "name VARCHAR(80) NOT NULL)");
             s.executeUpdate("CREATE UNIQUE INDEX IF NOT EXISTS players_name_ci ON players (lower(name))");
+
+            s.executeUpdate("CREATE TABLE IF NOT EXISTS player_boards (" +
+                    "id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY, " +
+                    "player_id INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE, " +
+                    "width INTEGER NOT NULL DEFAULT 10, " +
+                    "height INTEGER NOT NULL DEFAULT 10, " +
+                    "created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, " +
+                    "UNIQUE (player_id))");
         }
     }
 

@@ -10,6 +10,7 @@ public interface BattleRepository {
     ArrayList<Wall> getWalls();
     Unit getUnit(int id);
     void addUnit(Unit u);
+    void updateUnit(Unit u);
     void addWall(Wall w);
     boolean removeUnit(int id);
     boolean removeWall(int id);

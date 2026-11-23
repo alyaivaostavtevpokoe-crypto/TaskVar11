@@ -8,8 +8,8 @@ import java.util.ArrayList;
 
 public class BattleService {
     private BattleRepository repo;
-    private int nextUnit = 1;
-    private int nextWall = 1;
+    private int nextUnit;
+    private int nextWall;
     private int width = 10;
     private int height = 10;
     private int[] vx = {0, 0, 1, 0, -1, 1, 1, -1, -1};
@@ -17,6 +17,8 @@ public class BattleService {
 
     public BattleService(BattleRepository repo) {
         this.repo = repo;
+        this.nextUnit = repo.getUnits().stream().mapToInt(Unit::getId).max().orElse(0) + 1;
+        this.nextWall = repo.getWalls().stream().mapToInt(Wall::getId).max().orElse(0) + 1;
     }
 
     public int getWidth() { return width; }
@@ -64,6 +66,7 @@ public class BattleService {
             }
         }
         u.setPos(x, y);
+        repo.updateUnit(u);
         return true;
     }
 
@@ -101,6 +104,7 @@ public class BattleService {
                     repo.removeUnit(other.getId());
                     return "юнит " + other.getName() + " уничтожен";
                 }
+                repo.updateUnit(other);
                 return "попадание в " + other.getName() + ", осталось здоровья: " + other.getHp();
             }
         }
