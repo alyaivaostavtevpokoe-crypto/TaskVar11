@@ -1,126 +1,71 @@
 package ru.university.task10.repository;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
-import javax.sql.DataSource;
+import java.util.List;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.stereotype.Repository;
+
 import ru.university.task10.model.Ship;
 
+@Repository
 public class ShipRepositoryDatabaseImpl implements ShipRepository {
 
-    private final DataSource dataSource;
+    private final JdbcTemplate db;
 
-    public ShipRepositoryDatabaseImpl(DataSource dataSource) {
-        this.dataSource = dataSource;
-    }
+    private final RowMapper<Ship> mapper = (rs, rowNum) -> new Ship(
+            rs.getInt("id"),
+            rs.getInt("board_id"),
+            rs.getInt("size"),
+            rs.getInt("x"),
+            rs.getInt("y"),
+            rs.getString("orientation"),
+            rs.getBoolean("sunk")
+    );
 
-    public void init() throws SQLException {
-        String sql = "CREATE TABLE IF NOT EXISTS ships (" +
-                "id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY, " +
-                "board_id INTEGER NOT NULL REFERENCES player_boards(id) ON DELETE CASCADE, " +
-                "size INTEGER NOT NULL CHECK (size > 0), " +
-                "x INTEGER NOT NULL CHECK (x >= 0), " +
-                "y INTEGER NOT NULL CHECK (y >= 0), " +
-                "orientation VARCHAR(10) NOT NULL CHECK (orientation IN ('HORIZONTAL', 'VERTICAL')), " +
-                "sunk BOOLEAN NOT NULL DEFAULT FALSE)";
-
-        try (Connection c = dataSource.getConnection();
-             Statement s = c.createStatement()) {
-            s.executeUpdate(sql);
-        }
+    public ShipRepositoryDatabaseImpl(JdbcTemplate db) {
+        this.db = db;
     }
 
     @Override
-    public int create(int boardId, int size, int x, int y, String orientation)
-            throws SQLException {
-
-        if (size <= 0 || x < 0 || y < 0) {
-            throw new IllegalArgumentException("Некорректные параметры корабля.");
+    public int create(int boardId, int size, int x, int y, String orientation) {
+        if (size <= 0) {
+            throw new IllegalArgumentException("Размер корабля должен быть положительным");
         }
-
+        if (x < 0 || y < 0) {
+            throw new IllegalArgumentException("Координаты не могут быть отрицательными");
+        }
         if (!"HORIZONTAL".equals(orientation) && !"VERTICAL".equals(orientation)) {
-            throw new IllegalArgumentException(
-                    "Направление должно быть HORIZONTAL или VERTICAL.");
+            throw new IllegalArgumentException("Некорректная ориентация корабля");
         }
 
-        String sql = "INSERT INTO ships (board_id, size, x, y, orientation) " +
-                "VALUES (?, ?, ?, ?, ?) RETURNING id";
+        String sql = """
+                INSERT INTO ships (board_id, size, x, y, orientation)
+                VALUES (?, ?, ?, ?, ?)
+                RETURNING id
+                """;
 
-        try (Connection c = dataSource.getConnection();
-             PreparedStatement p = c.prepareStatement(sql)) {
-
-            p.setInt(1, boardId);
-            p.setInt(2, size);
-            p.setInt(3, x);
-            p.setInt(4, y);
-            p.setString(5, orientation);
-
-            try (ResultSet r = p.executeQuery()) {
-                if (r.next()) {
-                    return r.getInt("id");
-                }
-            }
-        }
-
-        throw new SQLException("Не удалось создать корабль.");
+        return db.queryForObject(sql, Integer.class,
+                boardId, size, x, y, orientation);
     }
 
     @Override
-    public ArrayList<Ship> getAllByBoardId(int boardId) throws SQLException {
-        ArrayList<Ship> ships = new ArrayList<>();
-
-        String sql = "SELECT id, board_id, size, x, y, orientation, sunk " +
-                "FROM ships WHERE board_id = ? ORDER BY id";
-
-        try (Connection c = dataSource.getConnection();
-             PreparedStatement p = c.prepareStatement(sql)) {
-
-            p.setInt(1, boardId);
-
-            try (ResultSet r = p.executeQuery()) {
-                while (r.next()) {
-                    ships.add(new Ship(
-                            r.getInt("id"),
-                            r.getInt("board_id"),
-                            r.getInt("size"),
-                            r.getInt("x"),
-                            r.getInt("y"),
-                            r.getString("orientation"),
-                            r.getBoolean("sunk")
-                    ));
-                }
-            }
-        }
-
-        return ships;
+    public ArrayList<Ship> getAllByBoardId(int boardId) {
+        String sql = "SELECT * FROM ships WHERE board_id = ? ORDER BY id";
+        List<Ship> ships = db.query(sql, mapper, boardId);
+        return new ArrayList<>(ships);
     }
 
     @Override
-    public boolean updateSunk(int shipId, boolean sunk) throws SQLException {
+    public boolean updateSunk(int shipId, boolean sunk) {
         String sql = "UPDATE ships SET sunk = ? WHERE id = ?";
-
-        try (Connection c = dataSource.getConnection();
-             PreparedStatement p = c.prepareStatement(sql)) {
-
-            p.setBoolean(1, sunk);
-            p.setInt(2, shipId);
-
-            return p.executeUpdate() > 0;
-        }
+        return db.update(sql, sunk, shipId) > 0;
     }
 
     @Override
-    public boolean delete(int shipId) throws SQLException {
+    public boolean delete(int shipId) {
         String sql = "DELETE FROM ships WHERE id = ?";
-
-        try (Connection c = dataSource.getConnection();
-             PreparedStatement p = c.prepareStatement(sql)) {
-
-            p.setInt(1, shipId);
-            return p.executeUpdate() > 0;
-        }
+        return db.update(sql, shipId) > 0;
     }
 }

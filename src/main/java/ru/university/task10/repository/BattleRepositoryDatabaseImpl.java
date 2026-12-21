@@ -1,241 +1,169 @@
 package ru.university.task10.repository;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayList;
-import javax.sql.DataSource;
+import java.util.List;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.stereotype.Repository;
+
 import ru.university.task10.model.Unit;
 import ru.university.task10.model.Wall;
 
+@Repository
 public class BattleRepositoryDatabaseImpl implements BattleRepository {
 
-    private final DataSource dataSource;
-    private final int boardId;
-    private final ArrayList<Unit> units = new ArrayList<>();
-    private final ArrayList<Wall> walls = new ArrayList<>();
+    private static final RowMapper<Unit> UNIT_MAPPER = (row, number) ->
+            new Unit(
+                    row.getInt("id"),
+                    row.getString("name"),
+                    row.getInt("x"),
+                    row.getInt("y"),
+                    row.getInt("form"),
+                    row.getInt("hp"),
+                    row.getInt("speed"),
+                    row.getInt("range_value"),
+                    row.getInt("damage")
+            );
 
-    public BattleRepositoryDatabaseImpl(DataSource dataSource, int boardId) throws SQLException {
-        this.dataSource = dataSource;
-        this.boardId = boardId;
-        init();
-        load();
-    }
+    private static final RowMapper<Wall> WALL_MAPPER = (row, number) ->
+            new Wall(
+                    row.getInt("id"),
+                    row.getString("name"),
+                    row.getInt("x"),
+                    row.getInt("y"),
+                    row.getInt("form")
+            );
 
-    private void init() throws SQLException {
-        try (Connection c = dataSource.getConnection();
-             Statement s = c.createStatement()) {
+    private final JdbcTemplate db;
 
-            s.executeUpdate("CREATE TABLE IF NOT EXISTS battle_units (" +
-                    "board_id INTEGER NOT NULL REFERENCES player_boards(id) ON DELETE CASCADE, " +
-                    "id INTEGER NOT NULL, " +
-                    "name VARCHAR(80) NOT NULL, " +
-                    "x INTEGER NOT NULL, " +
-                    "y INTEGER NOT NULL, " +
-                    "form INTEGER NOT NULL, " +
-                    "hp INTEGER NOT NULL, " +
-                    "speed INTEGER NOT NULL, " +
-                    "range_value INTEGER NOT NULL, " +
-                    "damage INTEGER NOT NULL, " +
-                    "PRIMARY KEY (board_id, id))");
-
-            s.executeUpdate("CREATE TABLE IF NOT EXISTS battle_walls (" +
-                    "board_id INTEGER NOT NULL REFERENCES player_boards(id) ON DELETE CASCADE, " +
-                    "id INTEGER NOT NULL, " +
-                    "name VARCHAR(80) NOT NULL, " +
-                    "x INTEGER NOT NULL, " +
-                    "y INTEGER NOT NULL, " +
-                    "form INTEGER NOT NULL, " +
-                    "PRIMARY KEY (board_id, id))");
-        }
-    }
-
-    private void load() throws SQLException {
-        try (Connection c = dataSource.getConnection()) {
-
-            try (PreparedStatement p = c.prepareStatement(
-                    "SELECT * FROM battle_units WHERE board_id = ? ORDER BY id")) {
-                p.setInt(1, boardId);
-
-                try (ResultSet r = p.executeQuery()) {
-                    while (r.next()) {
-                        units.add(new Unit(
-                                r.getInt("id"),
-                                r.getString("name"),
-                                r.getInt("x"),
-                                r.getInt("y"),
-                                r.getInt("form"),
-                                r.getInt("hp"),
-                                r.getInt("speed"),
-                                r.getInt("range_value"),
-                                r.getInt("damage")
-                        ));
-                    }
-                }
-            }
-
-            try (PreparedStatement p = c.prepareStatement(
-                    "SELECT * FROM battle_walls WHERE board_id = ? ORDER BY id")) {
-                p.setInt(1, boardId);
-
-                try (ResultSet r = p.executeQuery()) {
-                    while (r.next()) {
-                        walls.add(new Wall(
-                                r.getInt("id"),
-                                r.getString("name"),
-                                r.getInt("x"),
-                                r.getInt("y"),
-                                r.getInt("form")
-                        ));
-                    }
-                }
-            }
-        }
-    }
-
-    public int getNextUnitId() {
-        return units.stream().mapToInt(Unit::getId).max().orElse(0) + 1;
-    }
-
-    public int getNextWallId() {
-        return walls.stream().mapToInt(Wall::getId).max().orElse(0) + 1;
+    public BattleRepositoryDatabaseImpl(JdbcTemplate db) {
+        this.db = db;
     }
 
     @Override
-    public ArrayList<Unit> getUnits() {
+    public int getNextUnitId(int boardId) {
+        return db.queryForObject(
+                "SELECT COALESCE(MAX(id), 0) + 1 FROM battle_units WHERE board_id = ?",
+                Integer.class,
+                boardId
+        );
+    }
+
+    @Override
+    public int getNextWallId(int boardId) {
+        return db.queryForObject(
+                "SELECT COALESCE(MAX(id), 0) + 1 FROM battle_walls WHERE board_id = ?",
+                Integer.class,
+                boardId
+        );
+    }
+
+    @Override
+    public ArrayList<Unit> getUnits(int boardId) {
+        List<Unit> units = db.query(
+                "SELECT id, name, x, y, form, hp, speed, range_value, damage " +
+                        "FROM battle_units WHERE board_id = ? ORDER BY id",
+                UNIT_MAPPER,
+                boardId
+        );
+
         return new ArrayList<>(units);
     }
 
     @Override
-    public ArrayList<Wall> getWalls() {
+    public ArrayList<Wall> getWalls(int boardId) {
+        List<Wall> walls = db.query(
+                "SELECT id, name, x, y, form " +
+                        "FROM battle_walls WHERE board_id = ? ORDER BY id",
+                WALL_MAPPER,
+                boardId
+        );
+
         return new ArrayList<>(walls);
     }
 
     @Override
-    public Unit getUnit(int id) {
-        for (Unit u : units) {
-            if (u.getId() == id) {
-                return u;
-            }
-        }
-        return null;
+    public Unit getUnit(int boardId, int id) {
+        List<Unit> units = db.query(
+                "SELECT id, name, x, y, form, hp, speed, range_value, damage " +
+                        "FROM battle_units WHERE board_id = ? AND id = ?",
+                UNIT_MAPPER,
+                boardId,
+                id
+        );
+
+        return units.isEmpty() ? null : units.get(0);
     }
 
     @Override
-    public void addUnit(Unit u) {
-        String sql = "INSERT INTO battle_units " +
-                "(board_id, id, name, x, y, form, hp, speed, range_value, damage) " +
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
-
-        try (Connection c = dataSource.getConnection();
-             PreparedStatement p = c.prepareStatement(sql)) {
-
-            p.setInt(1, boardId);
-            p.setInt(2, u.getId());
-            p.setString(3, u.getName());
-            p.setInt(4, u.getX());
-            p.setInt(5, u.getY());
-            p.setInt(6, u.getForm());
-            p.setInt(7, u.getHp());
-            p.setInt(8, u.getSpeed());
-            p.setInt(9, u.getRange());
-            p.setInt(10, u.getDamage());
-
-            p.executeUpdate();
-            units.add(u);
-
-        } catch (SQLException e) {
-            throw new RuntimeException("Не удалось сохранить юнит", e);
-        }
+    public void addUnit(int boardId, Unit unit) {
+        db.update(
+                "INSERT INTO battle_units " +
+                        "(board_id, id, name, x, y, form, hp, speed, range_value, damage) " +
+                        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                boardId,
+                unit.getId(),
+                unit.getName(),
+                unit.getX(),
+                unit.getY(),
+                unit.getForm(),
+                unit.getHp(),
+                unit.getSpeed(),
+                unit.getRange(),
+                unit.getDamage()
+        );
     }
 
     @Override
-    public void updateUnit(Unit u) {
-        String sql = "UPDATE battle_units SET x = ?, y = ?, hp = ? " +
-                "WHERE board_id = ? AND id = ?";
-
-        try (Connection c = dataSource.getConnection();
-             PreparedStatement p = c.prepareStatement(sql)) {
-
-            p.setInt(1, u.getX());
-            p.setInt(2, u.getY());
-            p.setInt(3, u.getHp());
-            p.setInt(4, boardId);
-            p.setInt(5, u.getId());
-
-            p.executeUpdate();
-
-        } catch (SQLException e) {
-            throw new RuntimeException("Не удалось обновить юнит", e);
-        }
+    public void updateUnit(int boardId, Unit unit) {
+        db.update(
+                "UPDATE battle_units SET " +
+                        "name = ?, x = ?, y = ?, form = ?, hp = ?, speed = ?, " +
+                        "range_value = ?, damage = ? " +
+                        "WHERE board_id = ? AND id = ?",
+                unit.getName(),
+                unit.getX(),
+                unit.getY(),
+                unit.getForm(),
+                unit.getHp(),
+                unit.getSpeed(),
+                unit.getRange(),
+                unit.getDamage(),
+                boardId,
+                unit.getId()
+        );
     }
 
     @Override
-    public void addWall(Wall w) {
-        String sql = "INSERT INTO battle_walls " +
-                "(board_id, id, name, x, y, form) VALUES (?, ?, ?, ?, ?, ?)";
-
-        try (Connection c = dataSource.getConnection();
-             PreparedStatement p = c.prepareStatement(sql)) {
-
-            p.setInt(1, boardId);
-            p.setInt(2, w.getId());
-            p.setString(3, w.getName());
-            p.setInt(4, w.getX());
-            p.setInt(5, w.getY());
-            p.setInt(6, w.getForm());
-
-            p.executeUpdate();
-            walls.add(w);
-
-        } catch (SQLException e) {
-            throw new RuntimeException("Не удалось сохранить препятствие", e);
-        }
+    public void addWall(int boardId, Wall wall) {
+        db.update(
+                "INSERT INTO battle_walls (board_id, id, name, x, y, form) " +
+                        "VALUES (?, ?, ?, ?, ?, ?)",
+                boardId,
+                wall.getId(),
+                wall.getName(),
+                wall.getX(),
+                wall.getY(),
+                wall.getForm()
+        );
     }
 
     @Override
-    public boolean removeUnit(int id) {
-        String sql = "DELETE FROM battle_units WHERE board_id = ? AND id = ?";
-
-        try (Connection c = dataSource.getConnection();
-             PreparedStatement p = c.prepareStatement(sql)) {
-
-            p.setInt(1, boardId);
-            p.setInt(2, id);
-
-            if (p.executeUpdate() == 0) {
-                return false;
-            }
-
-            units.removeIf(u -> u.getId() == id);
-            return true;
-
-        } catch (SQLException e) {
-            throw new RuntimeException("Не удалось удалить юнит", e);
-        }
+    public boolean removeUnit(int boardId, int id) {
+        return db.update(
+                "DELETE FROM battle_units WHERE board_id = ? AND id = ?",
+                boardId,
+                id
+        ) > 0;
     }
 
     @Override
-    public boolean removeWall(int id) {
-        String sql = "DELETE FROM battle_walls WHERE board_id = ? AND id = ?";
-
-        try (Connection c = dataSource.getConnection();
-             PreparedStatement p = c.prepareStatement(sql)) {
-
-            p.setInt(1, boardId);
-            p.setInt(2, id);
-
-            if (p.executeUpdate() == 0) {
-                return false;
-            }
-
-            walls.removeIf(w -> w.getId() == id);
-            return true;
-
-        } catch (SQLException e) {
-            throw new RuntimeException("Не удалось удалить препятствие", e);
-        }
+    public boolean removeWall(int boardId, int id) {
+        return db.update(
+                "DELETE FROM battle_walls WHERE board_id = ? AND id = ?",
+                boardId,
+                id
+        ) > 0;
     }
 }
