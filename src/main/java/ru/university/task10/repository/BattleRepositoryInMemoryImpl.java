@@ -1,56 +1,82 @@
 package ru.university.task10.repository;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
 import ru.university.task10.model.Unit;
 import ru.university.task10.model.Wall;
 
-import java.util.ArrayList;
-
 public class BattleRepositoryInMemoryImpl implements BattleRepository {
-    private ArrayList<Unit> units = new ArrayList<>();
-    private ArrayList<Wall> walls = new ArrayList<>();
 
-    public ArrayList<Unit> getUnits() {
-        return new ArrayList<>(units);
+    private final Map<Integer, ArrayList<Unit>> units = new HashMap<>();
+    private final Map<Integer, ArrayList<Wall>> walls = new HashMap<>();
+
+    @Override
+    public int getNextUnitId(int boardId) {
+        return getUnits(boardId).stream()
+                .mapToInt(Unit::getId)
+                .max()
+                .orElse(0) + 1;
     }
 
-    public ArrayList<Wall> getWalls() {
-        return new ArrayList<>(walls);
+    @Override
+    public int getNextWallId(int boardId) {
+        return getWalls(boardId).stream()
+                .mapToInt(Wall::getId)
+                .max()
+                .orElse(0) + 1;
     }
 
-    public Unit getUnit(int id) {
-        for (Unit u : units) {
-            if (u.getId() == id) {
-                return u;
+    @Override
+    public ArrayList<Unit> getUnits(int boardId) {
+        return new ArrayList<>(
+                units.getOrDefault(boardId, new ArrayList<>())
+        );
+    }
+
+    @Override
+    public ArrayList<Wall> getWalls(int boardId) {
+        return new ArrayList<>(
+                walls.getOrDefault(boardId, new ArrayList<>())
+        );
+    }
+
+    @Override
+    public Unit getUnit(int boardId, int id) {
+        for (Unit unit : getUnits(boardId)) {
+            if (unit.getId() == id) {
+                return unit;
             }
         }
         return null;
     }
 
-    public void addUnit(Unit u) {
-        units.add(u);
+    @Override
+    public void addUnit(int boardId, Unit unit) {
+        units.computeIfAbsent(boardId, key -> new ArrayList<>())
+                .add(unit);
     }
 
-    public void addWall(Wall w) {
-        walls.add(w);
+    @Override
+    public void updateUnit(int boardId, Unit unit) {
+        // Объект изменяется по ссылке в списке.
     }
 
-    public boolean removeUnit(int id) {
-        for (int i = 0; i < units.size(); i++) {
-            if (units.get(i).getId() == id) {
-                units.remove(i);
-                return true;
-            }
-        }
-        return false;
+    @Override
+    public void addWall(int boardId, Wall wall) {
+        walls.computeIfAbsent(boardId, key -> new ArrayList<>())
+                .add(wall);
     }
 
-    public boolean removeWall(int id) {
-        for (int i = 0; i < walls.size(); i++) {
-            if (walls.get(i).getId() == id) {
-                walls.remove(i);
-                return true;
-            }
-        }
-        return false;
+    @Override
+    public boolean removeUnit(int boardId, int id) {
+        return units.getOrDefault(boardId, new ArrayList<>())
+                .removeIf(unit -> unit.getId() == id);
+    }
+
+    @Override
+    public boolean removeWall(int boardId, int id) {
+        return walls.getOrDefault(boardId, new ArrayList<>())
+                .removeIf(wall -> wall.getId() == id);
     }
 }

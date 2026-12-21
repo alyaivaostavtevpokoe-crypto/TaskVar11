@@ -1,16 +1,28 @@
 package ru.university.task10.repository;
 
+import java.util.ArrayList;
 import ru.university.task10.model.Unit;
 import ru.university.task10.model.Wall;
 
-import java.util.ArrayList;
-
 public interface BattleRepository {
-    ArrayList<Unit> getUnits();
-    ArrayList<Wall> getWalls();
-    Unit getUnit(int id);
-    void addUnit(Unit u);
-    void addWall(Wall w);
-    boolean removeUnit(int id);
-    boolean removeWall(int id);
+
+    int getNextUnitId(int boardId);
+
+    int getNextWallId(int boardId);
+
+    ArrayList<Unit> getUnits(int boardId);
+
+    ArrayList<Wall> getWalls(int boardId);
+
+    Unit getUnit(int boardId, int id);
+
+    void addUnit(int boardId, Unit unit);
+
+    void updateUnit(int boardId, Unit unit);
+
+    void addWall(int boardId, Wall wall);
+
+    boolean removeUnit(int boardId, int id);
+
+    boolean removeWall(int boardId, int id);
 }

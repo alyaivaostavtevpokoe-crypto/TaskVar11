@@ -1,0 +1,74 @@
+
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TaskVar11 — Игроки</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/app.js" defer></script>
+</head>
+<body data-page="players">
+
+<div class="page">
+    <header class="topbar">
+        <div>
+            <div class="eyebrow">TASKVAR11 / BATTLE SYSTEM</div>
+            <h1>Игровое пространство</h1>
+            <p>Создайте игрока или выберите существующего, чтобы продолжить игру.</p>
+        </div>
+        <div class="status-label">POSTGRESQL CONNECTED</div>
+    </header>
+
+    <main>
+        <div id="notice" class="notice" hidden></div>
+
+        <section class="panel">
+            <div class="section-heading">
+                <div>
+                    <div class="eyebrow">01 / NEW PLAYER</div>
+                    <h2>Создать игрока</h2>
+                </div>
+            </div>
+
+            <form id="create-player-form" class="create-form">
+                <label for="player-name">Имя игрока</label>
+                <div class="form-line">
+                    <input id="player-name" type="text"
+                           placeholder="Введите имя..."
+                           maxlength="80" required>
+                    <button type="submit" class="button primary">
+                        Создать игрока
+                    </button>
+                </div>
+                <small>Имя должно быть уникальным и содержать не более 80 символов.</small>
+            </form>
+        </section>
+
+        <section class="panel">
+            <div class="section-heading">
+                <div>
+                    <div class="eyebrow">02 / PLAYER DATABASE</div>
+                    <h2>Список игроков</h2>
+                </div>
+                <span class="counter" id="players-count">0 игроков</span>
+            </div>
+
+            <div id="empty-state" class="empty-state" hidden>
+                <div class="empty-icon">+</div>
+                <h3>Пока нет игроков</h3>
+                <p>Создайте первого игрока, чтобы начать игру.</p>
+            </div>
+
+            <div id="players-list" class="player-list"></div>
+        </section>
+    </main>
+
+    <footer>
+        TASKVAR11 <span>·</span> SPRING BOOT <span>·</span> POSTGRESQL
+    </footer>
+</div>
+
+</body>
+</html>

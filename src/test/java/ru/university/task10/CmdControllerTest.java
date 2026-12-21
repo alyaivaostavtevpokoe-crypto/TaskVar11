@@ -1,13 +1,14 @@
-package task10;
-
-import org.junit.jupiter.api.Test;
-import ru.university.task10.controller.CmdController;
-import ru.university.task10.repository.BattleRepositoryInMemoryImpl;
-import ru.university.task10.service.BattleService;
+package ru.university.task10;
 
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.util.Scanner;
+import org.junit.jupiter.api.Test;
+import ru.university.task10.controller.CmdController;
+import ru.university.task10.repository.BattleRepositoryInMemoryImpl;
+import ru.university.task10.repository.PlayerRepositoryInMemoryImpl;
+import ru.university.task10.service.BattleService;
+import ru.university.task10.service.PlayerService;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -21,7 +22,7 @@ public class CmdControllerTest {
         try {
             System.setOut(new PrintStream(bytes, true, "UTF-8"));
             CmdController c = new CmdController(new BattleService(new BattleRepositoryInMemoryImpl()),
-                    new Scanner(input));
+                    new PlayerService(new PlayerRepositoryInMemoryImpl()), new Scanner(input));
             c.run();
         } finally {
             System.setOut(old);

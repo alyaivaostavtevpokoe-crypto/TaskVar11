@@ -1,0 +1,230 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TaskVar11 — Игровое поле</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/app.js" defer></script>
+</head>
+<body data-page="game">
+
+<div class="page game-page">
+
+    <header class="topbar">
+        <div>
+            <div class="eyebrow">TASKVAR11 / BATTLE ARENA</div>
+            <h1>Игровое поле</h1>
+            <p>
+                Игрок:
+                <strong id="player-name">Загрузка...</strong>
+                · Доска 10 × 10
+            </p>
+        </div>
+
+        <a href="/" class="button secondary">Сменить игрока</a>
+    </header>
+
+    <div id="notice" class="notice" hidden></div>
+
+    <section class="panel board-panel">
+        <div class="section-heading">
+            <div>
+                <div class="eyebrow">01 / BATTLEFIELD</div>
+                <h2>Поле боя</h2>
+            </div>
+            <div class="legend">
+                <span><i class="legend-unit"></i> Юнит</span>
+                <span><i class="legend-wall"></i> Препятствие</span>
+                <span><i class="legend-empty"></i> Пусто</span>
+            </div>
+        </div>
+
+        <div class="board-scroll">
+            <div class="battle-board" id="battle-board"></div>
+        </div>
+
+        <p class="board-hint">
+            U — юнит · B — препятствие · . — свободная клетка
+        </p>
+    </section>
+
+    <div class="game-columns">
+
+        <section class="panel">
+            <div class="eyebrow">02 / UNIT CONTROL</div>
+            <h2>Добавить юнит</h2>
+
+            <form id="add-unit-form" class="game-form">
+                <label>Название</label>
+                <input type="text" name="name" maxlength="80"
+                       placeholder="Например, танк" required>
+
+                <div class="form-grid">
+                    <div>
+                        <label>X</label>
+                        <input type="number" name="x" min="0" max="9" value="0" required>
+                    </div>
+                    <div>
+                        <label>Y</label>
+                        <input type="number" name="y" min="0" max="9" value="0" required>
+                    </div>
+                </div>
+
+                <label>Форма</label>
+                <select name="form">
+                    <option value="1">1 — Одна клетка</option>
+                    <option value="2">2 — Две вправо</option>
+                    <option value="3">3 — Две вниз</option>
+                    <option value="4">4 — Квадрат 2×2</option>
+                    <option value="5">5 — Угол из трёх клеток</option>
+                </select>
+
+                <div class="form-grid">
+                    <div>
+                        <label>Здоровье</label>
+                        <input type="number" name="hp" min="1" value="100" required>
+                    </div>
+                    <div>
+                        <label>Скорость</label>
+                        <input type="number" name="speed" min="0" value="2" required>
+                    </div>
+                    <div>
+                        <label>Дальность</label>
+                        <input type="number" name="range" min="1" value="5" required>
+                    </div>
+                    <div>
+                        <label>Урон</label>
+                        <input type="number" name="damage" min="1" value="10" required>
+                    </div>
+                </div>
+
+                <button class="button primary full-button" type="submit">
+                    Добавить юнит
+                </button>
+            </form>
+        </section>
+
+        <section class="panel">
+            <div class="eyebrow">03 / ENVIRONMENT</div>
+            <h2>Добавить препятствие</h2>
+
+            <form id="add-wall-form" class="game-form">
+                <label>Название</label>
+                <input type="text" name="name" maxlength="80"
+                       placeholder="Например, камень" required>
+
+                <div class="form-grid">
+                    <div>
+                        <label>X</label>
+                        <input type="number" name="x" min="0" max="9" value="0" required>
+                    </div>
+                    <div>
+                        <label>Y</label>
+                        <input type="number" name="y" min="0" max="9" value="0" required>
+                    </div>
+                </div>
+
+                <label>Форма</label>
+                <select name="form">
+                    <option value="1">1 — Одна клетка</option>
+                    <option value="2">2 — Две вправо</option>
+                    <option value="3">3 — Две вниз</option>
+                    <option value="4">4 — Квадрат 2×2</option>
+                    <option value="5">5 — Угол из трёх клеток</option>
+                </select>
+
+                <button class="button primary full-button" type="submit">
+                    Добавить препятствие
+                </button>
+            </form>
+        </section>
+
+        <section class="panel">
+            <div class="eyebrow">04 / MOVEMENT</div>
+            <h2>Переместить юнит</h2>
+
+            <form id="move-unit-form" class="game-form">
+                <label>Номер юнита</label>
+                <select name="id" id="move-unit-select" required></select>
+
+                <label>Направление</label>
+                <select name="direction">
+                    <option value="1">Вверх</option>
+                    <option value="2">Вправо</option>
+                    <option value="3">Вниз</option>
+                    <option value="4">Влево</option>
+                    <option value="5">Вверх-вправо</option>
+                    <option value="6">Вниз-вправо</option>
+                    <option value="7">Вниз-влево</option>
+                    <option value="8">Вверх-влево</option>
+                </select>
+
+                <label>Количество клеток</label>
+                <input type="number" name="steps" min="1" value="1" required>
+
+                <button class="button primary full-button" type="submit">
+                    Переместить
+                </button>
+            </form>
+        </section>
+
+        <section class="panel">
+            <div class="eyebrow">05 / COMBAT</div>
+            <h2>Выстрелить</h2>
+
+            <form id="shoot-form" class="game-form">
+                <label>Номер юнита</label>
+                <select name="id" id="shoot-unit-select" required></select>
+
+                <label>Направление выстрела</label>
+                <select name="direction">
+                    <option value="1">Вверх</option>
+                    <option value="2">Вправо</option>
+                    <option value="3">Вниз</option>
+                    <option value="4">Влево</option>
+                    <option value="5">Вверх-вправо</option>
+                    <option value="6">Вниз-вправо</option>
+                    <option value="7">Вниз-влево</option>
+                    <option value="8">Вверх-влево</option>
+                </select>
+
+                <button class="button primary full-button" type="submit">
+                    Открыть огонь
+                </button>
+            </form>
+        </section>
+    </div>
+
+    <section class="panel">
+        <div class="section-heading">
+            <div>
+                <div class="eyebrow">06 / OBJECT DATABASE</div>
+                <h2>Объекты на поле</h2>
+            </div>
+        </div>
+
+        <div class="object-columns">
+
+            <div>
+                <h3 class="list-title">Юниты</h3>
+                <div id="units-list"></div>
+            </div>
+
+            <div>
+                <h3 class="list-title">Препятствия</h3>
+                <div id="walls-list"></div>
+            </div>
+
+        </div>
+    </section>
+
+    <footer>
+        TASKVAR11 <span>·</span> SPRING BOOT <span>·</span> POSTGRESQL
+    </footer>
+
+</div>
+
+</body>
+</html>
