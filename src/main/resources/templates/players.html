@@ -1,13 +1,15 @@
 
+
 <!DOCTYPE html>
-<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<html lang="ru">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>TaskVar11 — Игроки</title>
-    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/app.js" defer></script>
 </head>
-<body>
+<body data-page="players">
 
 <div class="page">
     <header class="topbar">
@@ -20,8 +22,7 @@
     </header>
 
     <main>
-        <div th:if="${message}" class="notice success" th:text="${message}"></div>
-        <div th:if="${error}" class="notice error" th:text="${error}"></div>
+        <div id="notice" class="notice" hidden></div>
 
         <section class="panel">
             <div class="section-heading">
@@ -31,11 +32,12 @@
                 </div>
             </div>
 
-            <form action="/players" method="post" class="create-form">
+            <form id="create-player-form" class="create-form">
                 <label for="player-name">Имя игрока</label>
                 <div class="form-line">
-                    <input id="player-name" type="text" name="name"
-                           placeholder="Введите имя..." maxlength="80" required>
+                    <input id="player-name" type="text"
+                           placeholder="Введите имя..."
+                           maxlength="80" required>
                     <button type="submit" class="button primary">
                         Создать игрока
                     </button>
@@ -50,60 +52,16 @@
                     <div class="eyebrow">02 / PLAYER DATABASE</div>
                     <h2>Список игроков</h2>
                 </div>
-                <span class="counter"
-                      th:text="${players.size()} + ' игроков'">0 игроков</span>
+                <span class="counter" id="players-count">0 игроков</span>
             </div>
 
-            <div th:if="${players.isEmpty()}" class="empty-state">
+            <div id="empty-state" class="empty-state" hidden>
                 <div class="empty-icon">+</div>
                 <h3>Пока нет игроков</h3>
                 <p>Создайте первого игрока, чтобы начать игру.</p>
             </div>
 
-            <div th:unless="${players.isEmpty()}" class="player-list">
-                <article class="player-card" th:each="player : ${players}">
-                    <div class="player-info">
-                        <div class="player-avatar"
-                             th:text="${#strings.substring(player.name, 0, 1).toUpperCase()}">И</div>
-                        <div>
-                            <h3 th:text="${player.name}">Игрок</h3>
-                            <span th:text="'PLAYER ID / ' + ${player.id}">PLAYER ID / 1</span>
-                        </div>
-                    </div>
-
-                    <div class="player-actions">
-                        <form th:action="@{/players/{id}/select(id=${player.id})}"
-                              method="post">
-                            <button type="submit" class="button primary">
-                                Открыть игру
-                            </button>
-                        </form>
-
-                        <details class="action-menu">
-                            <summary class="button secondary">Управление</summary>
-                            <div class="action-content">
-                                <form th:action="@{/players/{id}/rename(id=${player.id})}"
-                                      method="post">
-                                    <label>Новое имя</label>
-                                    <input type="text" name="name" maxlength="80"
-                                           th:value="${player.name}" required>
-                                    <button type="submit" class="button secondary">
-                                        Переименовать
-                                    </button>
-                                </form>
-
-                                <form th:action="@{/players/{id}/delete(id=${player.id})}"
-                                      method="post"
-                                      onsubmit="return confirm('Удалить игрока и его игровую доску?');">
-                                    <button type="submit" class="button danger">
-                                        Удалить игрока
-                                    </button>
-                                </form>
-                            </div>
-                        </details>
-                    </div>
-                </article>
-            </div>
+            <div id="players-list" class="player-list"></div>
         </section>
     </main>
 

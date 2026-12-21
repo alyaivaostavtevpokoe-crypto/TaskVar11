@@ -1,10 +1,10 @@
+
 package ru.university.task10.controller;
 
 import jakarta.servlet.http.HttpSession;
-import org.springframework.stereotype.Controller;
-import org.springframework.ui.Model;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import ru.university.task10.model.Board;
 import ru.university.task10.model.Player;
@@ -16,8 +16,10 @@ import ru.university.task10.service.PlayerService;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
-@Controller
+@RestController
+@RequestMapping("/api")
 public class WebController {
 
     private static final String ACTIVE_PLAYER = "activePlayerId";
@@ -34,113 +36,256 @@ public class WebController {
         this.boards = boards;
     }
 
-    @GetMapping("/")
-    public String home(Model model, HttpSession session) {
-        model.addAttribute("players", players.getAll());
-        model.addAttribute("activePlayerId",
-                session.getAttribute(ACTIVE_PLAYER));
-        return "players";
+    // ---------- ИГРОКИ ----------
+
+    @GetMapping("/players")
+    public List<Player> getPlayers() {
+        return players.getAll();
     }
 
     @PostMapping("/players")
-    public String addPlayer(@RequestParam String name,
-                            RedirectAttributes redirect) {
-        int id = players.add(name);
+    public ResponseEntity<?> addPlayer(@RequestBody PlayerRequest request) {
+        int id = players.add(request.name());
 
         if (id == -1) {
-            redirect.addFlashAttribute("error",
-                    "Не удалось создать игрока. Проверьте имя.");
-        } else {
-            redirect.addFlashAttribute("message",
-                    "Игрок успешно создан.");
+            return ResponseEntity.badRequest()
+                    .body(Map.of("message",
+                            "Не удалось создать игрока. Проверьте имя."));
         }
 
-        return "redirect:/";
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(Map.of(
+                        "id", id,
+                        "message", "Игрок успешно создан."
+                ));
     }
 
     @PostMapping("/players/{id}/select")
-    public String selectPlayer(@PathVariable int id,
-                               HttpSession session,
-                               RedirectAttributes redirect) {
+    public ResponseEntity<?> selectPlayer(@PathVariable int id,
+                                          HttpSession session) {
         Player player = players.getById(id);
 
         if (player == null) {
-            redirect.addFlashAttribute("error", "Игрок не найден.");
-            return "redirect:/";
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of("message", "Игрок не найден."));
         }
 
-        Board board = boards.getByPlayerId(id);
-
-        if (board == null) {
-            int boardId = boards.create(id, 10, 10);
-            battle.setBoardId(boardId);
-        } else {
-            battle.setBoardId(board.getId());
-        }
-
+        activateBoard(id);
         session.setAttribute(ACTIVE_PLAYER, id);
 
-        return "redirect:/game";
+        return ResponseEntity.ok(Map.of(
+                "message", "Игрок выбран.",
+                "playerId", id
+        ));
     }
 
-    @PostMapping("/players/{id}/rename")
-    public String renamePlayer(@PathVariable int id,
-                               @RequestParam String name,
-                               RedirectAttributes redirect) {
-        if (players.rename(id, name)) {
-            redirect.addFlashAttribute("message",
-                    "Имя игрока изменено.");
-        } else {
-            redirect.addFlashAttribute("error",
-                    "Не удалось изменить имя. Проверьте данные.");
+    @PutMapping("/players/{id}")
+    public ResponseEntity<?> renamePlayer(@PathVariable int id,
+                                          @RequestBody PlayerRequest request) {
+        if (players.rename(id, request.name())) {
+            return ResponseEntity.ok(
+                    Map.of("message", "Имя игрока изменено.")
+            );
         }
 
-        return "redirect:/";
+        return ResponseEntity.badRequest()
+                .body(Map.of("message",
+                        "Не удалось изменить имя. Проверьте данные."));
     }
 
-    @PostMapping("/players/{id}/delete")
-    public String deletePlayer(@PathVariable int id,
-                               HttpSession session,
-                               RedirectAttributes redirect) {
+    @DeleteMapping("/players/{id}")
+    public ResponseEntity<?> deletePlayer(@PathVariable int id,
+                                          HttpSession session) {
         Object active = session.getAttribute(ACTIVE_PLAYER);
 
         if (active instanceof Integer && (Integer) active == id) {
-            redirect.addFlashAttribute("error",
-                    "Сначала выберите другого игрока.");
-            return "redirect:/";
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(Map.of("message",
+                            "Сначала выберите другого игрока."));
         }
 
         if (players.delete(id)) {
-            redirect.addFlashAttribute("message",
-                    "Игрок удалён.");
-        } else {
-            redirect.addFlashAttribute("error",
-                    "Игрок не найден.");
+            return ResponseEntity.ok(
+                    Map.of("message", "Игрок удалён.")
+            );
         }
 
-        return "redirect:/";
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(Map.of("message", "Игрок не найден."));
     }
 
+    // ---------- ИГРОВОЕ ПОЛЕ ----------
+
     @GetMapping("/game")
-    public String game(Model model, HttpSession session,
-                       RedirectAttributes redirect) {
-        Integer playerId = (Integer) session.getAttribute(ACTIVE_PLAYER);
-
-        if (playerId == null) {
-            redirect.addFlashAttribute("error",
-                    "Сначала выберите игрока.");
-            return "redirect:/";
-        }
-
-        Player player = players.getById(playerId);
+    public ResponseEntity<?> getGame(HttpSession session) {
+        Player player = getActivePlayer(session);
 
         if (player == null) {
-            session.removeAttribute(ACTIVE_PLAYER);
-            redirect.addFlashAttribute("error",
-                    "Игрок больше не существует.");
-            return "redirect:/";
+            return unauthorized();
         }
 
+        activateBoard(player.getId());
+
+        List<List<CellView>> cells = createBoard();
+
+        GameState state = new GameState(
+                player,
+                battle.getWidth(),
+                battle.getHeight(),
+                battle.getUnits(),
+                battle.getWalls(),
+                cells
+        );
+
+        return ResponseEntity.ok(state);
+    }
+
+    @PostMapping("/game/units")
+    public ResponseEntity<?> addUnit(@RequestBody UnitRequest request,
+                                     HttpSession session) {
+        if (!hasActivePlayer(session)) {
+            return unauthorized();
+        }
+
+        activateBoard((Integer) session.getAttribute(ACTIVE_PLAYER));
+
+        int id = battle.addUnit(
+                request.name(), request.x(), request.y(), request.form(),
+                request.hp(), request.speed(), request.range(), request.damage()
+        );
+
+        if (id == -1) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("message", "Не удалось добавить юнит."));
+        }
+
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(Map.of("message", "Юнит U" + id + " добавлен."));
+    }
+
+    @PostMapping("/game/walls")
+    public ResponseEntity<?> addWall(@RequestBody WallRequest request,
+                                     HttpSession session) {
+        if (!hasActivePlayer(session)) {
+            return unauthorized();
+        }
+
+        activateBoard((Integer) session.getAttribute(ACTIVE_PLAYER));
+
+        int id = battle.addWall(
+                request.name(), request.x(), request.y(), request.form()
+        );
+
+        if (id == -1) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("message", "Не удалось добавить препятствие."));
+        }
+
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(Map.of("message", "Препятствие B" + id + " добавлено."));
+    }
+
+    @DeleteMapping("/game/units/{id}")
+    public ResponseEntity<?> removeUnit(@PathVariable int id,
+                                        HttpSession session) {
+        if (!hasActivePlayer(session)) {
+            return unauthorized();
+        }
+
+        activateBoard((Integer) session.getAttribute(ACTIVE_PLAYER));
+
+        if (battle.removeUnit(id)) {
+            return ResponseEntity.ok(
+                    Map.of("message", "Юнит удалён.")
+            );
+        }
+
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(Map.of("message", "Юнит не найден."));
+    }
+
+    @DeleteMapping("/game/walls/{id}")
+    public ResponseEntity<?> removeWall(@PathVariable int id,
+                                        HttpSession session) {
+        if (!hasActivePlayer(session)) {
+            return unauthorized();
+        }
+
+        activateBoard((Integer) session.getAttribute(ACTIVE_PLAYER));
+
+        if (battle.removeWall(id)) {
+            return ResponseEntity.ok(
+                    Map.of("message", "Препятствие удалено.")
+            );
+        }
+
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(Map.of("message", "Препятствие не найдено."));
+    }
+
+    @PutMapping("/game/units/{id}/move")
+    public ResponseEntity<?> move(@PathVariable int id,
+                                  @RequestBody MoveRequest request,
+                                  HttpSession session) {
+        if (!hasActivePlayer(session)) {
+            return unauthorized();
+        }
+
+        activateBoard((Integer) session.getAttribute(ACTIVE_PLAYER));
+
+        if (battle.move(id, request.direction(), request.steps())) {
+            return ResponseEntity.ok(
+                    Map.of("message", "Юнит перемещён.")
+            );
+        }
+
+        return ResponseEntity.badRequest()
+                .body(Map.of("message",
+                        "Не удалось переместить юнит."));
+    }
+
+    @PostMapping("/game/shoot")
+    public ResponseEntity<?> shoot(@RequestBody ShootRequest request,
+                                   HttpSession session) {
+        if (!hasActivePlayer(session)) {
+            return unauthorized();
+        }
+
+        activateBoard((Integer) session.getAttribute(ACTIVE_PLAYER));
+
+        String result = battle.shoot(
+                request.id(), request.direction()
+        );
+
+        return ResponseEntity.ok(Map.of("message", result));
+    }
+
+    @PostMapping("/game/exit")
+    public ResponseEntity<?> exitGame(HttpSession session) {
+        session.removeAttribute(ACTIVE_PLAYER);
+
+        return ResponseEntity.ok(
+                Map.of("message", "Вы вышли из игры.")
+        );
+    }
+
+    // ---------- ВСПОМОГАТЕЛЬНЫЕ МЕТОДЫ ----------
+
+    private Player getActivePlayer(HttpSession session) {
+        Object active = session.getAttribute(ACTIVE_PLAYER);
+
+        if (!(active instanceof Integer)) {
+            return null;
+        }
+
+        return players.getById((Integer) active);
+    }
+
+    private boolean hasActivePlayer(HttpSession session) {
+        return getActivePlayer(session) != null;
+    }
+
+    private void activateBoard(int playerId) {
         Board board = boards.getByPlayerId(playerId);
 
         if (board == null) {
@@ -149,95 +294,11 @@ public class WebController {
         } else {
             battle.setBoardId(board.getId());
         }
-
-        model.addAttribute("player", player);
-        model.addAttribute("units", battle.getUnits());
-        model.addAttribute("walls", battle.getWalls());
-        model.addAttribute("boardRows", createBoard());
-
-        return "game";
     }
 
-    @PostMapping("/game/units")
-    public String addUnit(@RequestParam String name,
-                          @RequestParam int x,
-                          @RequestParam int y,
-                          @RequestParam int form,
-                          @RequestParam int hp,
-                          @RequestParam int speed,
-                          @RequestParam int range,
-                          @RequestParam int damage,
-                          RedirectAttributes redirect) {
-        int id = battle.addUnit(name, x, y, form, hp,
-                speed, range, damage);
-
-        redirect.addFlashAttribute(id == -1 ? "error" : "message",
-                id == -1 ? "Не удалось добавить юнит."
-                        : "Юнит U" + id + " добавлен.");
-
-        return "redirect:/game";
-    }
-
-    @PostMapping("/game/walls")
-    public String addWall(@RequestParam String name,
-                          @RequestParam int x,
-                          @RequestParam int y,
-                          @RequestParam int form,
-                          RedirectAttributes redirect) {
-        int id = battle.addWall(name, x, y, form);
-
-        redirect.addFlashAttribute(id == -1 ? "error" : "message",
-                id == -1 ? "Не удалось добавить препятствие."
-                        : "Препятствие B" + id + " добавлено.");
-
-        return "redirect:/game";
-    }
-
-    @PostMapping("/game/units/{id}/delete")
-    public String removeUnit(@PathVariable int id,
-                             RedirectAttributes redirect) {
-        boolean removed = battle.removeUnit(id);
-
-        redirect.addFlashAttribute(removed ? "message" : "error",
-                removed ? "Юнит удалён." : "Юнит не найден.");
-
-        return "redirect:/game";
-    }
-
-    @PostMapping("/game/walls/{id}/delete")
-    public String removeWall(@PathVariable int id,
-                             RedirectAttributes redirect) {
-        boolean removed = battle.removeWall(id);
-
-        redirect.addFlashAttribute(removed ? "message" : "error",
-                removed ? "Препятствие удалено."
-                        : "Препятствие не найдено.");
-
-        return "redirect:/game";
-    }
-
-    @PostMapping("/game/move")
-    public String move(@RequestParam int id,
-                       @RequestParam int direction,
-                       @RequestParam int steps,
-                       RedirectAttributes redirect) {
-        boolean moved = battle.move(id, direction, steps);
-
-        redirect.addFlashAttribute(moved ? "message" : "error",
-                moved ? "Юнит перемещён."
-                        : "Не удалось переместить юнит.");
-
-        return "redirect:/game";
-    }
-
-    @PostMapping("/game/shoot")
-    public String shoot(@RequestParam int id,
-                        @RequestParam int direction,
-                        RedirectAttributes redirect) {
-        redirect.addFlashAttribute("message",
-                battle.shoot(id, direction));
-
-        return "redirect:/game";
+    private ResponseEntity<?> unauthorized() {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(Map.of("message", "Сначала выберите игрока."));
     }
 
     private List<List<CellView>> createBoard() {
@@ -250,6 +311,7 @@ public class WebController {
                 String value = battle.cell(x, y);
 
                 String cssClass = "empty";
+
                 if (value.startsWith("U")) {
                     cssClass = "unit";
                 } else if (value.startsWith("B")) {
@@ -265,23 +327,45 @@ public class WebController {
         return rows;
     }
 
-    public static class CellView {
-        private final int x;
-        private final int y;
-        private final String value;
-        private final String cssClass;
+    // ---------- DTO ----------
 
-        public CellView(int x, int y, String value, String cssClass) {
-            this.x = x;
-            this.y = y;
-            this.value = value;
-            this.cssClass = cssClass;
-        }
+    public record PlayerRequest(String name) {}
 
-        public int getX() { return x; }
-        public int getY() { return y; }
-        public String getValue() { return value; }
-        public String getCssClass() { return cssClass; }
-    }
+    public record UnitRequest(
+            String name,
+            int x,
+            int y,
+            int form,
+            int hp,
+            int speed,
+            int range,
+            int damage
+    ) {}
+
+    public record WallRequest(
+            String name,
+            int x,
+            int y,
+            int form
+    ) {}
+
+    public record MoveRequest(int direction, int steps) {}
+
+    public record ShootRequest(int id, int direction) {}
+
+    public record GameState(
+            Player player,
+            int width,
+            int height,
+            ArrayList<Unit> units,
+            ArrayList<Wall> walls,
+            List<List<CellView>> cells
+    ) {}
+
+    public record CellView(
+            int x,
+            int y,
+            String value,
+            String cssClass
+    ) {}
 }
-

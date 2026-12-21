@@ -1,13 +1,14 @@
 
 <!DOCTYPE html>
-<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<html lang="ru">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>TaskVar11 — Игровое поле</title>
-    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/app.js" defer></script>
 </head>
-<body>
+<body data-page="game">
 
 <div class="page game-page">
 
@@ -17,7 +18,7 @@
             <h1>Игровое поле</h1>
             <p>
                 Игрок:
-                <strong th:text="${player.name}">Игрок</strong>
+                <strong id="player-name">Загрузка...</strong>
                 · Доска 10 × 10
             </p>
         </div>
@@ -25,8 +26,7 @@
         <a href="/" class="button secondary">Сменить игрока</a>
     </header>
 
-    <div th:if="${message}" class="notice success" th:text="${message}"></div>
-    <div th:if="${error}" class="notice error" th:text="${error}"></div>
+    <div id="notice" class="notice" hidden></div>
 
     <section class="panel board-panel">
         <div class="section-heading">
@@ -42,25 +42,7 @@
         </div>
 
         <div class="board-scroll">
-            <div class="battle-board">
-                <div class="board-corner">Y / X</div>
-
-                <div class="axis-cell" th:each="x : ${#numbers.sequence(0, 9)}"
-                     th:text="${x}">0</div>
-
-                <th:block th:each="row, rowStat : ${boardRows}">
-                    <div class="axis-cell"
-                         th:text="${rowStat.index}">0</div>
-
-                    <div th:each="cell : ${row}"
-                         class="board-cell"
-                         th:classappend="${cell.cssClass}"
-                         th:title="'Координаты: ' + ${cell.x} + ', ' + ${cell.y}"
-                         th:text="${cell.value}">
-                        .
-                    </div>
-                </th:block>
-            </div>
+            <div class="battle-board" id="battle-board"></div>
         </div>
 
         <p class="board-hint">
@@ -74,7 +56,7 @@
             <div class="eyebrow">02 / UNIT CONTROL</div>
             <h2>Добавить юнит</h2>
 
-            <form action="/game/units" method="post" class="game-form">
+            <form id="add-unit-form" class="game-form">
                 <label>Название</label>
                 <input type="text" name="name" maxlength="80"
                        placeholder="Например, танк" required>
@@ -128,7 +110,7 @@
             <div class="eyebrow">03 / ENVIRONMENT</div>
             <h2>Добавить препятствие</h2>
 
-            <form action="/game/walls" method="post" class="game-form">
+            <form id="add-wall-form" class="game-form">
                 <label>Название</label>
                 <input type="text" name="name" maxlength="80"
                        placeholder="Например, камень" required>
@@ -163,15 +145,9 @@
             <div class="eyebrow">04 / MOVEMENT</div>
             <h2>Переместить юнит</h2>
 
-            <form action="/game/move" method="post" class="game-form">
+            <form id="move-unit-form" class="game-form">
                 <label>Номер юнита</label>
-                <select name="id" required>
-                    <option th:each="unit : ${units}"
-                            th:value="${unit.id}"
-                            th:text="'U' + ${unit.id} + ' — ' + ${unit.name}">
-                        U1 — Танк
-                    </option>
-                </select>
+                <select name="id" id="move-unit-select" required></select>
 
                 <label>Направление</label>
                 <select name="direction">
@@ -198,15 +174,9 @@
             <div class="eyebrow">05 / COMBAT</div>
             <h2>Выстрелить</h2>
 
-            <form action="/game/shoot" method="post" class="game-form">
+            <form id="shoot-form" class="game-form">
                 <label>Номер юнита</label>
-                <select name="id" required>
-                    <option th:each="unit : ${units}"
-                            th:value="${unit.id}"
-                            th:text="'U' + ${unit.id} + ' — ' + ${unit.name}">
-                        U1 — Танк
-                    </option>
-                </select>
+                <select name="id" id="shoot-unit-select" required></select>
 
                 <label>Направление выстрела</label>
                 <select name="direction">
@@ -239,45 +209,12 @@
 
             <div>
                 <h3 class="list-title">Юниты</h3>
-
-                <p th:if="${units.isEmpty()}" class="muted">
-                    На поле пока нет юнитов.
-                </p>
-
-                <article class="object-card" th:each="unit : ${units}">
-                    <div>
-                        <strong th:text="'U' + ${unit.id} + ' — ' + ${unit.name}">U1 — Танк</strong>
-                        <p th:text="'Координаты: ' + ${unit.x} + ', ' + ${unit.y}"></p>
-                        <p th:text="'HP: ' + ${unit.hp} + ' · Скорость: ' + ${unit.speed}"></p>
-                        <p th:text="'Дальность: ' + ${unit.range} + ' · Урон: ' + ${unit.damage}"></p>
-                    </div>
-
-                    <form th:action="@{/game/units/{id}/delete(id=${unit.id})}"
-                          method="post">
-                        <button class="button danger" type="submit">Удалить</button>
-                    </form>
-                </article>
+                <div id="units-list"></div>
             </div>
 
             <div>
                 <h3 class="list-title">Препятствия</h3>
-
-                <p th:if="${walls.isEmpty()}" class="muted">
-                    На поле пока нет препятствий.
-                </p>
-
-                <article class="object-card" th:each="wall : ${walls}">
-                    <div>
-                        <strong th:text="'B' + ${wall.id} + ' — ' + ${wall.name}">B1 — Камень</strong>
-                        <p th:text="'Координаты: ' + ${wall.x} + ', ' + ${wall.y}"></p>
-                        <p th:text="'Форма: ' + ${wall.form}"></p>
-                    </div>
-
-                    <form th:action="@{/game/walls/{id}/delete(id=${wall.id})}"
-                          method="post">
-                        <button class="button danger" type="submit">Удалить</button>
-                    </form>
-                </article>
+                <div id="walls-list"></div>
             </div>
 
         </div>
