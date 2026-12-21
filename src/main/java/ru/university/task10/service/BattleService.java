@@ -1,6 +1,7 @@
 package ru.university.task10.service;
 
 import org.springframework.stereotype.Service;
+import org.springframework.web.context.annotation.SessionScope;
 import ru.university.task10.model.Unit;
 import ru.university.task10.model.Wall;
 import ru.university.task10.repository.BattleRepository;
@@ -8,6 +9,7 @@ import ru.university.task10.repository.BattleRepository;
 import java.util.ArrayList;
 
 @Service
+@SessionScope
 public class BattleService {
 
     private final BattleRepository repo;

@@ -39,6 +39,7 @@ public class PlayerDatabaseTest {
     private ConfigurableApplicationContext start(String url) {
         return new SpringApplicationBuilder(Main.class).run(
                 "--app.console.enabled=false",
+                "--spring.main.web-application-type=none",
                 "--spring.datasource.url=" + url,
                 "--spring.datasource.username=" + System.getenv().getOrDefault("TEST_DB_USER", "postgres"),
                 "--spring.datasource.password=" + System.getenv().getOrDefault("TEST_DB_PASSWORD", "")
